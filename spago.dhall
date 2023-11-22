@@ -1,5 +1,23 @@
 { name = "halogen-project"
-, dependencies = [ "console", "effect", "halogen", "prelude" ]
+, dependencies =
+  [ "aff"
+  , "affjax"
+  , "affjax-web"
+  , "argonaut"
+  , "arrays"
+  , "bifunctors"
+  , "console"
+  , "debug"
+  , "effect"
+  , "either"
+  , "foreign-object"
+  , "halogen"
+  , "maybe"
+  , "ordered-collections"
+  , "prelude"
+  , "strings"
+  , "tuples"
+  ]
 , packages = ./packages.dhall
 , sources = [ "src/**/*.purs", "test/**/*.purs" ]
 }
