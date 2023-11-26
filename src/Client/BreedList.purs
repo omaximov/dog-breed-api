@@ -1,4 +1,4 @@
-module Client.Breeds
+module Client.BreedList
   ( fetchBreeds
   ) where
 

@@ -1,41 +1,29 @@
 module App.Home
   ( component
-  , getBreedImage
   ) where
 
 import Prelude
-import Affjax.ResponseFormat as ResponseFormat
-import Affjax.Web as Web
 import App.BreedDetails as BreedDetails
 import App.BreedList as BreedList
-import Data.Argonaut (Json)
-import Data.Argonaut as Argonaut
+import Client.BreedImages as Client.BreedImages
+import Client.BreedList as Client.BreedList
 import Data.Array as Array
-import Data.Bifunctor as Bifunctor
-import Data.Either (Either)
-import Data.Either as Either
 import Data.Map (Map)
 import Data.Map as Map
 import Data.Maybe (Maybe(..))
 import Data.Maybe as Maybe
-import Data.String.NonEmpty (NonEmptyString)
-import Data.String.NonEmpty as NonEmptyString
-import Data.Tuple (Tuple)
-import Debug as Debug
 import Effect.Aff.Class (class MonadAff)
-import Effect.Console as Console
-import Foreign.Object as FO
 import Halogen as H
 import Halogen.HTML as HH
-import Model.DogBreed (DogBreeds(..), DogBreed, FetchBreed, MasterBreed, unwrapMasterBreed)
-import Model.DogBreed as DogBreed
+import Model.DogBreed (DogBreeds(..), MasterBreed)
+import Model.DogImage (DogImage)
 import Type.Proxy (Proxy(..))
 
 -- A component that switches between the selectable list of breeds
 -- and detailed views of the breed
 type State
   = { breeds :: DogBreeds
-    , loadedBreedImages :: Map MasterBreed (Array NonEmptyString)
+    , loadedBreedImages :: Map MasterBreed (Array DogImage)
     , applicationMode :: ApplicationMode
     }
 
@@ -49,7 +37,7 @@ type Slots
     )
 
 data Action
-  = ClickBreed MasterBreed
+  = SelectBreed MasterBreed
   | ReturnToList
   | Initialize
 
@@ -81,11 +69,11 @@ render state = case state.applicationMode of
           unit
           BreedList.component
           state.breeds
-          ClickBreed
+          SelectBreed
       ]
   DetailView mb ->
     let
-      input :: Array NonEmptyString
+      input :: Array DogImage
       input = Maybe.fromMaybe [] $ Map.lookup mb state.loadedBreedImages
     in
       HH.div_
@@ -103,43 +91,24 @@ handleAction ::
   Action ->
   H.HalogenM State Action cs o m Unit
 handleAction = case _ of
-  ClickBreed breed -> do
+  SelectBreed breed -> do
     cachedImages <- H.gets _.loadedBreedImages
     breedImages <-
-      Maybe.maybe
-        (getBreedImage breed)
-        pure
-        (Map.lookup breed cachedImages)
+      if Map.member breed cachedImages then
+        pure cachedImages
+      else do
+        images <- H.liftAff $ Client.BreedImages.getBreedImages breed
+        pure $ Map.insert breed images cachedImages
     H.modify_ \state ->
       state
         { applicationMode = DetailView breed
-        , loadedBreedImages = Map.insertWith (<>) breed breedImages state.loadedBreedImages
+        , loadedBreedImages = breedImages
         }
   ReturnToList -> H.modify_ _ { applicationMode = ListView }
   Initialize -> do
-    breeds <- fetchBreeds
-    H.modify_ \s -> s { breeds = breeds }
-
-fetchBreeds :: forall m. MonadAff m => m (DogBreeds)
-fetchBreeds = do
-  resp <- H.liftAff $ Web.get ResponseFormat.json "https://dog.ceo/api/breeds/list/all"
-  let
-    breeds :: Maybe DogBreeds
-    breeds = do
-      json <- _.body <$> Either.hush resp
-      Either.hush $ Argonaut.decodeJson json
-  pure $ Maybe.fromMaybe (DogBreeds []) breeds
-
-getBreedImage :: forall m. MonadAff m => MasterBreed -> m (Array NonEmptyString)
-getBreedImage breedName =
-  let
-    imagesURL = "https://dog.ceo/api/breed/" <> (NonEmptyString.toString $ unwrapMasterBreed breedName) <> "/images"
-  in
-    do
-      resp <- H.liftAff $ Web.get ResponseFormat.json imagesURL
-      let
-        imageUrls :: Maybe (Array NonEmptyString)
-        imageUrls = do
-          js <- map _.body $ Either.hush resp
-          Either.hush $ Argonaut.decodeJson js
-      pure $ Maybe.fromMaybe [] imageUrls
+    (DogBreeds dogBreeds) <- H.gets _.breeds
+    if Array.null dogBreeds then do
+      breeds <- H.liftAff Client.BreedList.fetchBreeds
+      H.modify_ \s -> s { breeds = breeds }
+    else
+      pure unit

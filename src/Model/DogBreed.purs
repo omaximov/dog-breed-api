@@ -1,7 +1,6 @@
 module Model.DogBreed
   ( DogBreed(..)
   , DogBreeds(..)
-  , FetchBreed
   , MasterBreed
   , SubBreed
   , SubBreedRecord
@@ -17,16 +16,13 @@ import Data.Argonaut as Argonaut
 import Data.Array as Array
 import Data.Array.NonEmpty (NonEmptyArray)
 import Data.Array.NonEmpty as NonEmpty
-import Data.Either (Either(..))
+import Data.Either (Either)
 import Data.Either as Either
-import Data.Map (Map)
-import Data.Map as Map
 import Data.Maybe (Maybe(..))
 import Data.Maybe as Maybe
 import Data.String.NonEmpty (NonEmptyString)
 import Data.String.NonEmpty as NonEmptyString
 import Data.Tuple (Tuple(..))
-import Debug as Debug
 import Foreign.Object as FO
 
 data DogBreed
@@ -78,9 +74,6 @@ derive instance ordMasterBreed :: Ord MasterBreed
 newtype SubBreed
   = SubBreed NonEmptyString
 
-type FetchBreed
-  = { message :: Map String (Array String)
-    }
 
 unwrapMasterBreed :: MasterBreed -> NonEmptyString
 unwrapMasterBreed (MasterBreed s) = s

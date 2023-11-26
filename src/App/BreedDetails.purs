@@ -2,47 +2,48 @@ module App.BreedDetails
   ( Action(..)
   , Output(..)
   , State
-  , URL
   , component
   ) where
 
 import Prelude
 import Data.Array as Array
 import Data.Maybe (Maybe(..))
-import Data.String.NonEmpty (NonEmptyString)
+import Data.Offset (Offset)
+import Data.Offset as Offset
 import Data.String.NonEmpty as NonEmptyString
 import Halogen as H
 import Halogen.HTML as HH
+import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
+import Model.DogImage (DogImage(..))
 
-type URL
-  = NonEmptyString
-
+--A more robust implementation may use some kind of refinement
+-- type to prevent this from being a negative value.
 type State
-  = { breedImages :: Array URL
-    , offset :: Int
+  = { breedImages :: Array DogImage
+    , offset :: Offset
     }
 
 data Action
   = NextPage
   | PrevPage
   | RaiseOutput Output
-  | ResetOffset
+  | Receive (Array DogImage)
 
 data Output
   = ReturnToList
 
 component ::
   forall q m.
-  H.Component q (Array URL) Output m
+  H.Component q (Array DogImage) Output m
 component =
   H.mkComponent
-    { initialState: { breedImages: _, offset: 0 }
+    { initialState: { breedImages: _, offset: zero }
     , render
     , eval:
         H.mkEval
           H.defaultEval
-            { receive = \_ -> Just ResetOffset
+            { receive = Just <<< Receive
             , handleAction = handleAction
             }
     }
@@ -53,15 +54,35 @@ render ::
   H.ComponentHTML Action cs m
 render state =
   let
-    imageURLs =
-      Array.slice
-        (state.offset * 20)
-        ((state.offset + 1) * 20 - 1)
-        state.breedImages
+    returnButton =
+      HH.button
+        [ HE.onClick \_ -> RaiseOutput ReturnToList ]
+        [ HH.text "Return to list" ]
 
-    imgs = (\url -> HH.img [ HP.src $ NonEmptyString.toString url ]) <$> imageURLs
+    navigationButtons =
+      [ HH.button [ HE.onClick \_ -> PrevPage, HP.disabled $ firstPage state.offset ] [ HH.text "previous 20 dogs" ]
+      , HH.button
+          [ HE.onClick \_ -> NextPage
+          , HP.disabled $ not canSeeMore state.offset $ Array.length state.breedImages
+          ]
+          [ HH.text "next 20 dogs" ]
+      ]
+
+    { start, end } = toIndices state.offset
+
+    imgs = do
+      DogImage url <-
+        Array.slice
+          start
+          end
+          state.breedImages
+      [ HH.img [ HP.src $ NonEmptyString.toString url ], HH.br_ ]
   in
-    HH.div_ $ [ HH.text $ "total: " <> (show $ Array.length state.breedImages) ] <> imgs
+    HH.div_
+      $ [ HH.text $ "total: " <> (show $ Array.length state.breedImages), HH.br_ ]
+      <> navigationButtons
+      <> [ returnButton, HH.br_ ]
+      <> imgs
 
 handleAction ::
   forall cs m.
@@ -71,11 +92,24 @@ handleAction = case _ of
   RaiseOutput output -> H.raise output
   NextPage -> do
     state <- H.get
-    if 20 * state.offset > Array.length state.breedImages then
-      pure unit
+    if canSeeMore state.offset $ Array.length state.breedImages then
+      H.modify_ \s -> s { offset = Offset.increment s.offset }
     else
-      H.modify_ \s -> s { offset = s.offset + 1 }
+      pure unit
   PrevPage -> do
-    state <- H.get
-    if state.offset < 1 then pure unit else H.modify_ \s -> s { offset = s.offset - 1 }
-  ResetOffset -> H.modify_ \s -> s { offset = 0 }
+    offset <- H.gets _.offset
+    if offset >= one then H.modify_ \s -> s { offset = Offset.decrement s.offset } else pure unit
+  Receive breedImages -> H.modify_ \s -> s { offset = zero, breedImages = breedImages }
+
+firstPage :: Offset -> Boolean
+firstPage = eq zero
+
+canSeeMore :: Offset -> Int -> Boolean
+canSeeMore offset imageCount =
+  let
+    { end } = Offset.toIndices offset 20
+  in
+    end < imageCount
+
+toIndices :: Offset -> { start :: Int, end :: Int }
+toIndices = flip Offset.toIndices 20

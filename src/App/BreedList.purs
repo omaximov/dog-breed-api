@@ -3,12 +3,15 @@ module App.BreedList
   ) where
 
 import Prelude
+import Data.Array as Array
+import Data.Array.NonEmpty as NonEmptyArray
 import Data.Maybe (Maybe(..))
 import Data.String.NonEmpty as NonEmptyString
 import Halogen as H
 import Halogen.HTML as HH
 import Halogen.HTML.Events as HE
-import Model.DogBreed (DogBreed(..), DogBreeds(..), MasterBreed, SubBreedRecord)
+import Halogen.HTML.Properties as HP
+import Model.DogBreed (DogBreed(..), DogBreeds(..), MasterBreed)
 import Model.DogBreed as DogBreed
 
 type State
@@ -23,7 +26,7 @@ component ::
   H.Component q DogBreeds MasterBreed m
 component =
   H.mkComponent
-    { initialState: \i -> { breeds: i }
+    { initialState: { breeds: _ }
     , render
     , eval: H.mkEval H.defaultEval { handleAction = handleAction, receive = Just <<< Receive }
     }
@@ -39,14 +42,20 @@ render state =
   where
   renderBreed (SingleBreed breedName) =
     HH.a
-      [ HE.onClick \_ -> SelectBreed breedName ]
-      [ HH.text $ NonEmptyString.toString $ DogBreed.unwrapMasterBreed breedName
+      [ HE.onClick \_ -> SelectBreed breedName
+      ]
+      [ HH.button_ [ HH.text $ NonEmptyString.toString $ DogBreed.unwrapMasterBreed breedName ]
+      , HH.br_
       ]
 
   renderBreed (SubBreeds subBreeds) =
-    HH.a
-      [ HE.onClick \_ -> SelectBreed subBreeds.breed ]
-      [ HH.text $ NonEmptyString.toString $ DogBreed.unwrapMasterBreed subBreeds.breed ]
+    HH.div_
+      [ HH.a
+          [ HE.onClick \_ -> SelectBreed subBreeds.breed, HP.title $ NonEmptyString.toString $ DogBreed.unwrapMasterBreed subBreeds.breed ]
+          [ HH.text $ NonEmptyString.toString $ DogBreed.unwrapMasterBreed subBreeds.breed ]
+      , HH.br_
+      , HH.ul_ $ NonEmptyArray.toArray $ subBreeds.subBreeds <#> HH.li_ <<< Array.singleton <<< HH.text <<< NonEmptyString.toString <<< DogBreed.unwrapSubBreed
+      ]
 
 handleAction ::
   forall cs m.

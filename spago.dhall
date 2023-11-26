@@ -10,6 +10,7 @@
   , "debug"
   , "effect"
   , "either"
+  , "foldable-traversable"
   , "foreign-object"
   , "halogen"
   , "maybe"
