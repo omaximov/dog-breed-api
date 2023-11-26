@@ -1,12 +1,12 @@
-module App.Home
+module Component.Home
   ( component
   ) where
 
 import Prelude
-import App.BreedDetails as BreedDetails
-import App.BreedList as BreedList
-import Client.BreedImages as Client.BreedImages
 import Client.BreedList as Client.BreedList
+import Client.DogImages as DogImages
+import Component.BreedDetails as BreedDetails
+import Component.BreedList as BreedList
 import Data.Array as Array
 import Data.Map (Map)
 import Data.Map as Map
@@ -15,7 +15,7 @@ import Data.Maybe as Maybe
 import Effect.Aff.Class (class MonadAff)
 import Halogen as H
 import Halogen.HTML as HH
-import Model.DogBreed (DogBreeds(..), MasterBreed)
+import Model.DogBreed (BreedName, DogBreeds(..))
 import Model.DogImage (DogImage)
 import Type.Proxy (Proxy(..))
 
@@ -23,21 +23,21 @@ import Type.Proxy (Proxy(..))
 -- and detailed views of the breed
 type State
   = { breeds :: DogBreeds
-    , loadedBreedImages :: Map MasterBreed (Array DogImage)
+    , loadedBreedImages :: Map BreedName (Array DogImage)
     , applicationMode :: ApplicationMode
     }
 
 data ApplicationMode
-  = DetailView MasterBreed
+  = DetailView BreedName
   | ListView
 
 type Slots
   = ( details :: forall q. H.Slot q BreedDetails.Output Unit
-    , list :: forall q. H.Slot q MasterBreed Unit
+    , list :: forall q. H.Slot q BreedName Unit
     )
 
 data Action
-  = SelectBreed MasterBreed
+  = SelectBreed BreedName
   | ReturnToList
   | Initialize
 
@@ -46,9 +46,9 @@ _details = Proxy :: Proxy "details"
 _list = Proxy :: Proxy "list"
 
 component ::
-  forall q m.
+  forall q i m.
   MonadAff m =>
-  H.Component q Unit Void m
+  H.Component q i Void m
 component =
   H.mkComponent
     { initialState: \_ -> { breeds: DogBreeds [], loadedBreedImages: Map.empty, applicationMode: ListView }
@@ -73,15 +73,15 @@ render state = case state.applicationMode of
       ]
   DetailView mb ->
     let
-      input :: Array DogImage
-      input = Maybe.fromMaybe [] $ Map.lookup mb state.loadedBreedImages
+      images :: Array DogImage
+      images = Maybe.fromMaybe [] $ Map.lookup mb state.loadedBreedImages
     in
       HH.div_
         [ HH.slot
             _details
             unit
             BreedDetails.component
-            input
+            images
             (\_ -> ReturnToList)
         ]
 
@@ -97,7 +97,7 @@ handleAction = case _ of
       if Map.member breed cachedImages then
         pure cachedImages
       else do
-        images <- H.liftAff $ Client.BreedImages.getBreedImages breed
+        images <- DogImages.getDogImages breed # H.liftAff
         pure $ Map.insert breed images cachedImages
     H.modify_ \state ->
       state
@@ -108,7 +108,7 @@ handleAction = case _ of
   Initialize -> do
     (DogBreeds dogBreeds) <- H.gets _.breeds
     if Array.null dogBreeds then do
-      breeds <- H.liftAff Client.BreedList.fetchBreeds
-      H.modify_ \s -> s { breeds = breeds }
+      breeds <- Client.BreedList.fetchBreeds # H.liftAff
+      H.modify_ _ { breeds = breeds }
     else
       pure unit

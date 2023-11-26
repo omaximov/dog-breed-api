@@ -1,83 +1,35 @@
 module Model.DogBreed
-  ( DogBreed(..)
+  ( BreedName(..)
+  , DogBreed(..)
   , DogBreeds(..)
-  , MasterBreed
-  , SubBreed
-  , SubBreedRecord
-  , unwrapMasterBreed
-  , unwrapSubBreed
+  , SubBreed(..)
   )
   where
 
 import Prelude
 
-import Data.Argonaut (class DecodeJson)
-import Data.Argonaut as Argonaut
-import Data.Array as Array
 import Data.Array.NonEmpty (NonEmptyArray)
-import Data.Array.NonEmpty as NonEmpty
-import Data.Either (Either)
-import Data.Either as Either
-import Data.Maybe (Maybe(..))
-import Data.Maybe as Maybe
+import Data.Newtype (class Newtype)
 import Data.String.NonEmpty (NonEmptyString)
-import Data.String.NonEmpty as NonEmptyString
-import Data.Tuple (Tuple(..))
-import Foreign.Object as FO
 
 data DogBreed
-  = SingleBreed MasterBreed
-  | SubBreeds SubBreedRecord
+  = SingleBreed BreedName
+  | SubBreeds 
+      { breed :: BreedName
+      , subBreeds :: NonEmptyArray SubBreed
+      }
 
 newtype DogBreeds
   = DogBreeds (Array DogBreed)
 
-instance DecodeJson DogBreeds where
-  decodeJson json = do
-    jsObject <-  Either.note (Argonaut.TypeMismatch "Object") (Argonaut.toObject json)
-    let
-      parseTuple :: Tuple String (Array String) -> Maybe DogBreed
-      parseTuple (Tuple breed subBreeds) =
-        Maybe.maybe
-          (SingleBreed <<< MasterBreed <$> NonEmptyString.fromString breed)
-          (Just <<< SubBreeds)
-          (parseSubBreeds breed subBreeds)
 
-      parseSubBreeds :: String -> Array String -> Maybe SubBreedRecord
-      parseSubBreeds breedName subBreeds = do
-        nonEmptySubBreeds <- NonEmpty.fromArray $ Array.mapMaybe (map SubBreed <<< NonEmptyString.fromString) subBreeds
-        nonEmptyBreedName <- NonEmptyString.fromString breedName
-        pure
-          { breed: MasterBreed nonEmptyBreedName
-          , subBreeds: nonEmptySubBreeds
-          }
-      message :: Either Argonaut.JsonDecodeError (FO.Object (Array String))
-      message = Argonaut.getField jsObject "message"
-      tuples :: Either Argonaut.JsonDecodeError (Array (Tuple String (Array String)))
-      tuples = FO.toUnfoldable <$> message
-    ts <- tuples
-    pure $ DogBreeds $ Array.mapMaybe parseTuple ts
+newtype BreedName
+  = BreedName NonEmptyString
 
-
-type SubBreedRecord
-  = { breed :: MasterBreed
-    , subBreeds :: NonEmptyArray SubBreed
-    }
-
-newtype MasterBreed
-  = MasterBreed NonEmptyString
-
-derive instance eqMasterBreed :: Eq MasterBreed
-
-derive instance ordMasterBreed :: Ord MasterBreed
-
+derive instance eqMasterBreed :: Eq BreedName
+derive instance ordMasterBreed :: Ord BreedName
+derive instance newtypeMasterBreed :: Newtype BreedName _
 newtype SubBreed
   = SubBreed NonEmptyString
 
-
-unwrapMasterBreed :: MasterBreed -> NonEmptyString
-unwrapMasterBreed (MasterBreed s) = s
-
-unwrapSubBreed :: SubBreed -> NonEmptyString
-unwrapSubBreed (SubBreed s) = s
-
+derive instance Newtype SubBreed _

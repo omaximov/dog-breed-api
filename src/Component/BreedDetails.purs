@@ -1,4 +1,4 @@
-module App.BreedDetails
+module Component.BreedDetails
   ( Action(..)
   , Output(..)
   , State
@@ -17,8 +17,6 @@ import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
 import Model.DogImage (DogImage(..))
 
---A more robust implementation may use some kind of refinement
--- type to prevent this from being a negative value.
 type State
   = { breedImages :: Array DogImage
     , offset :: Offset
