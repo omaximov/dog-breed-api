@@ -12,7 +12,7 @@ npm run serve
 
 
 ### About
-A minimal frontend for perusing dogs and seeing picture of various breeds. Powered by Halogen. This repository was cloned from https://github.com/purescript-halogen/purescript-halogen-template.
+A minimal frontend for perusing dogs and seeing picture of various breeds. Powered by Halogen. This repository was forked from https://github.com/purescript-halogen/purescript-halogen-template.
 
 ### Building
 
@@ -31,7 +31,3 @@ You can launch your app in the browser with:
 # An alias for `parcel dev/index.html --out-dir dev-dist --open`
 npm run serve
 ```
-
-### Implementation notes
-
-* Largely, I endeavored 
